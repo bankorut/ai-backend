@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hybrid AI Super App</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Custom CSS -->
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #000000; color: #ffffff; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #333333; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555555; }
+        .glass-effect { background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); }
+        .typing-indicator span { animation: blink 1.4s infinite both; height: 6px; width: 6px; background: #a1a1aa; border-radius: 50%; display: inline-block; margin: 0 1px; }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink { 0% { opacity: .2; } 20% { opacity: 1; } 100% { opacity: .2; } }
+        .view-section { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+
+    <!-- Firebase SDK -->
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js"
+        }
+      }
+    </script>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col relative bg-black text-white">
+
+    <!-- Header -->
+    <header class="h-16 flex items-center justify-between px-4 glass-effect z-20 border-b border-gray-800">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-white rounded-full flex items-center justify-center text-black">
+                <i class="ph ph-sparkle text-lg"></i>
+            </div>
+            <h1 class="font-semibold text-lg tracking-tight text-white">AI Assistant</h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="btn-about" class="text-sm font-medium text-gray-300 hover:text-white transition px-3 py-1.5 rounded-full hover:bg-gray-800"><i class="ph ph-info text-xl"></i></button>
+            <button id="btn-login" class="flex items-center gap-2 bg-white text-black px-4 py-1.5 rounded-full text-sm font-medium hover:bg-gray-200 transition shadow-sm">
+                <i class="ph ph-google-logo"></i> <span id="login-text">Login</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Tab Switcher -->
+    <div class="flex border-b border-gray-800 glass-effect z-20">
+        <button class="tab-btn flex-1 py-3 text-sm font-medium text-white border-b-2 border-white transition flex justify-center items-center gap-2" data-target="chat">
+            <i class="ph ph-chat-teardrop"></i> Chat
+        </button>
+        <button class="tab-btn flex-1 py-3 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-gray-300 transition flex justify-center items-center gap-2" data-target="tasks">
+            <i class="ph ph-check-square"></i> Tasks
+        </button>
+        <button class="tab-btn flex-1 py-3 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-gray-300 transition flex justify-center items-center gap-2" data-target="history">
+            <i class="ph ph-clock-counter-clockwise"></i> History
+        </button>
+    </div>
+
+    <!-- Main Views -->
+    <div class="flex-1 overflow-hidden relative">
+        <!-- 1. Chat Window -->
+        <main id="view-chat" class="view-section h-full overflow-y-auto p-4 md:p-8 flex flex-col gap-6 pb-40">
+            <div id="empty-state" class="m-auto flex flex-col items-center justify-center opacity-70">
+                <div class="w-20 h-20 bg-gray-900 rounded-full flex items-center justify-center mb-4 shadow-inner border border-gray-800">
+                    <i class="ph ph-magic-wand text-3xl text-gray-400"></i>
+                </div>
+                <h2 class="text-xl font-medium text-gray-200">Siap membantu Anda</h2>
+                <p class="text-sm text-gray-500 mt-2 text-center max-w-xs">Ketik pesan atau biarkan AI mengekstrak tugas secara otomatis.</p>
+            </div>
+        </main>
+
+        <!-- 2. Tasks Window -->
+        <main id="view-tasks" class="view-section h-full overflow-y-auto p-4 md:p-8 hidden bg-[#0a0a0a]">
+            <div class="max-w-3xl mx-auto w-full">
+                <div class="flex justify-between items-end mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Smart Task</h2>
+                        <p class="text-sm text-gray-500">Tugas otomatis dari AI & input manual.</p>
+                    </div>
+                    <span class="text-xs bg-gray-800 text-gray-300 px-2 py-1 rounded">Auto-sync</span>
+                </div>
+                <ul id="todo-list" class="space-y-3">
+                    <li class="text-gray-500 text-center py-10 text-sm border border-dashed border-gray-800 rounded-xl">Belum ada tugas.</li>
+                </ul>
+            </div>
+        </main>
+
+        <!-- 3. History Window -->
+        <main id="view-history" class="view-section h-full overflow-y-auto p-4 md:p-8 hidden bg-[#0a0a0a]">
+            <div class="max-w-3xl mx-auto w-full">
+                <h2 class="text-2xl font-bold text-white mb-2">Riwayat Obrolan</h2>
+                <p class="text-sm text-gray-500 mb-6">Percakapan Anda sebelumnya.</p>
+                <ul id="chat-history" class="space-y-2">
+                    <li class="text-gray-500 text-center py-10 text-sm border border-dashed border-gray-800 rounded-xl">Belum ada riwayat.</li>
+                </ul>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bottom Input Dock -->
+    <div id="input-dock" class="fixed bottom-0 w-full bg-gradient-to-t from-black via-black to-transparent pt-6 pb-4 px-4 sm:px-8 z-10 transition-transform duration-300">
+        <div class="max-w-3xl mx-auto flex flex-col gap-2">
+            <div class="flex gap-2 overflow-x-auto pb-1 hide-scrollbar" id="model-selectors">
+                <button data-model="fast" class="model-btn active px-4 py-1.5 rounded-full border border-gray-700 text-xs font-medium bg-white text-black whitespace-nowrap transition">⚡ Cloudflare Workers AI</button>
+            </div>
+            <div class="flex items-end gap-2 bg-[#262626] rounded-3xl p-2 border border-gray-700 shadow-sm focus-within:border-gray-500 focus-within:bg-[#363636] transition-all">
+                <button class="p-2.5 text-gray-400 hover:text-white rounded-full hover:bg-gray-700 transition"><i class="ph ph-paperclip text-xl"></i></button>
+                <textarea id="chat-input" rows="1" class="w-full bg-transparent text-white border-none outline-none resize-none py-3 px-2 max-h-32 text-sm" placeholder="Tanyakan atau tugaskan sesuatu..."></textarea>
+                <button id="btn-mic" class="p-2.5 text-gray-400 hover:text-white rounded-full hover:bg-gray-700 transition"><i class="ph ph-microphone text-xl"></i></button>
+                <button id="btn-send" class="p-2.5 bg-white text-black rounded-full hover:bg-gray-200 transition disabled:opacity-50 disabled:cursor-not-allowed"><i class="ph ph-arrow-up text-xl"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- About Developer Modal -->
+    <div id="modal-about" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center backdrop-blur-md opacity-0 transition-opacity">
+        <div class="bg-[#121212] rounded-3xl p-6 md:p-8 max-w-md w-full mx-4 shadow-2xl transform scale-95 transition-transform border border-gray-800">
+            <div class="flex justify-between items-start mb-6">
+                <div class="flex gap-4 items-center">
+                    <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center text-black font-bold text-2xl shadow-lg">
+                        DV
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Danis Vanandi</h2>
+                        <p class="text-sm text-gray-400">Civil Engineer & AI Developer</p>
+                    </div>
+                </div>
+                <button id="btn-close-modal" class="p-1 hover:bg-gray-800 text-gray-400 hover:text-white rounded-full transition"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="space-y-4 text-sm text-gray-300">
+                <p><strong>Profil:</strong> Profesional berorientasi hasil dengan fondasi Teknik Sipil dan pengalaman 4+ tahun dalam administrasi pertanahan, logistik keuangan, serta proyek desain bangunan. Saat ini bertransisi ke ranah AI dan NLP.</p>
+                <div class="pt-4 border-t border-gray-800">
+                    <ul class="space-y-2 text-gray-400">
+                        <li class="flex items-center"><i class="ph ph-envelope-simple mr-2 text-white"></i> vanandi@proton.me</li>
+                        <li class="flex items-center"><i class="ph ph-phone mr-2 text-white"></i> +62 898 5160 888</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script type="module">
+        import { initializeApp } from "firebase/app";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "firebase/auth";
+
+        const CONFIG = {
+            firebase: { apiKey: "API_KEY", authDomain: "app.firebaseapp.com", projectId: "app" },
+            githubToken: "PAT_GITHUB_ANDA", 
+            gistId: "ID_GIST_ANDA",
+            workerUrl: "https://Ai-backend.bankorut.workers.dev"
+        };
+
+        const State = { user: null, uid: null, currentModel: 'fast', chatHistory: [], todos: [], isGenerating: false };
+
+        class AuthService {
+            constructor() {
+                try {
+                    this.app = initializeApp(CONFIG.firebase);
+                    this.auth = getAuth(this.app);
+                    this.provider = new GoogleAuthProvider();
+                    this.initListeners();
+                } catch(e) { console.warn("Firebase config missing. Guest Mode."); }
+            }
+            initListeners() {
+                if(!this.auth) return;
+                onAuthStateChanged(this.auth, (user) => {
+                    if (user) {
+                        State.user = user; State.uid = user.uid;
+                        UIService.updateAuthUI(user); DatabaseService.fetchUserData();
+                    } else {
+                        State.user = null; State.uid = null;
+                        UIService.updateAuthUI(null);
+                    }
+                });
+            }
+            async login() { if(this.auth) await signInWithPopup(this.auth, this.provider); }
+            async logout() { if(this.auth) { await signOut(this.auth); State.chatHistory=[]; State.todos=[]; UIService.clearChat(); } }
+        }
+
+        class DatabaseService {
+            static get headers() { return { "Accept": "application/vnd.github.v3+json", "Authorization": `token ${CONFIG.githubToken}` }; }
+            static async fetchUserData() {
+                if(!State.uid || !CONFIG.githubToken.startsWith('ghp_')) return;
+                try {
+                    const res = await fetch(`https://api.github.com/gists/${CONFIG.gistId}`, { headers: this.headers });
+                    const gist = await res.json();
+                    const db = JSON.parse(gist.files["database.json"].content || "{}");
+                    if (db[State.uid]) {
+                        State.chatHistory = db[State.uid].chats || []; State.todos = db[State.uid].todos || [];
+                        UIService.renderHistoryList(); UIService.renderTodos();
+                    }
+                } catch (e) { console.error("Gist Fetch Error:", e); }
+            }
+            static async saveUserData() {
+                if(!State.uid || !CONFIG.githubToken.startsWith('ghp_')) return;
+                try {
+                    const res = await fetch(`https://api.github.com/gists/${CONFIG.gistId}`, { headers: this.headers });
+                    const gist = await res.json();
+                    const db = JSON.parse(gist.files["database.json"].content || "{}");
+                    db[State.uid] = { chats: State.chatHistory, todos: State.todos };
+                    await fetch(`https://api.github.com/gists/${CONFIG.gistId}`, {
+                        method: "PATCH", headers: this.headers,
+                        body: JSON.stringify({ files: { "database.json": { content: JSON.stringify(db, null, 2) } } })
+                    });
+                } catch (e) { console.error("Gist Save Error:", e); }
+            }
+        }
+
+        class AIService {
+            static async processPrompt(prompt) {
+                let responseText = "";
+                try {
+                    const res = await fetch(CONFIG.workerUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ prompt: prompt })
+                    });
+                    const data = await res.json();
+                    if (data.error) throw new Error(data.error);
+                    responseText = data.result;
+                } catch (error) {
+                    console.error("AI Error:", error);
+                    responseText = `⚠️ Gagal terhubung ke Cloudflare Worker: ${error.message}. Pastikan URL Worker Anda sudah benar.`;
+                }
+                
+                this.extractTodos(responseText);
+                return responseText;
+            }
+
+            static extractTodos(text) {
+                const todoRegex = /(?:-|\*|todo:|tugas:)\s?\[?\s?\]?\s?(.+)/gi;
+                let match, found = false;
+                while ((match = todoRegex.exec(text)) !== null) {
+                    if(match[1].length > 4 && !match[1].includes('?')) {
+                        State.todos.push({ id: Date.now()+Math.random(), text: match[1].trim(), done: false });
+                        found = true;
+                    }
+                }
+                if(found) { UIService.renderTodos(); DatabaseService.saveUserData(); }
+            }
+        }
+
+        class UIService {
+            static elements = {
+                chatContainer: document.getElementById('view-chat'),
+                emptyState: document.getElementById('empty-state'),
+                input: document.getElementById('chat-input'),
+                btnSend: document.getElementById('btn-send'),
+                loginBtn: document.getElementById('login-text').parentElement,
+                modalAbout: document.getElementById('modal-about'),
+                inputDock: document.getElementById('input-dock')
+            };
+
+            static updateAuthUI(user) {
+                if (user) {
+                    this.elements.loginBtn.innerHTML = `<img src="${user.photoURL}" class="w-5 h-5 rounded-full"> <span class="text-xs">Logout</span>`;
+                    this.elements.loginBtn.onclick = () => window.app.authService.logout();
+                } else {
+                    this.elements.loginBtn.innerHTML = `<i class="ph ph-google-logo"></i> <span>Login</span>`;
+                    this.elements.loginBtn.onclick = () => window.app.authService.login();
+                }
+            }
+
+            static switchTab(target) {
+                document.querySelectorAll('.view-section').forEach(v => {
+                    v.classList.add('hidden');
+                    v.classList.remove('flex');
+                });
+                const view = document.getElementById(`view-${target}`);
+                view.classList.remove('hidden');
+                if(target === 'chat') view.classList.add('flex');
+
+                if(target === 'chat') {
+                    this.elements.inputDock.style.transform = 'translateY(0)';
+                } else {
+                    this.elements.inputDock.style.transform = 'translateY(150%)'; 
+                }
+            }
+
+            static addMessage(text, isUser = false) {
+                if (this.elements.emptyState) this.elements.emptyState.style.display = 'none';
+                const bubble = document.createElement('div');
+                bubble.className = `max-w-[85%] md:max-w-2xl flex flex-col ${isUser ? 'self-end items-end' : 'self-start items-start'} mb-4`;
+                let formattedText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+                
+                bubble.innerHTML = `
+                    <div class="${isUser ? 'bg-white text-black rounded-2xl rounded-tr-sm' : 'bg-[#262626] text-white rounded-2xl rounded-tl-sm'} p-3.5 sm:p-4 text-sm sm:text-base leading-relaxed shadow-sm border ${isUser ? 'border-white' : 'border-gray-700'}">
+                        ${formattedText}
+                    </div>
+                `;
+                this.elements.chatContainer.appendChild(bubble);
+                this.scrollToBottom();
+            }
+
+            static showTyping() {
+                if (this.elements.emptyState) this.elements.emptyState.style.display = 'none';
+                const indicator = document.createElement('div');
+                indicator.id = 'typing-indicator';
+                indicator.className = 'self-start bg-[#262626] border border-gray-700 rounded-2xl rounded-tl-sm p-4 w-fit mb-4 flex items-center typing-indicator shadow-sm';
+                indicator.innerHTML = '<span></span><span></span><span></span>';
+                this.elements.chatContainer.appendChild(indicator);
+                this.scrollToBottom();
+            }
+
+            static removeTyping() {
+                const ind = document.getElementById('typing-indicator');
+                if (ind) ind.remove();
+            }
+
+            static scrollToBottom() {
+                setTimeout(() => { this.elements.chatContainer.scrollTo({ top: this.elements.chatContainer.scrollHeight, behavior: 'smooth' }); }, 100);
+            }
+
+            static renderTodos() {
+                const list = document.getElementById('todo-list');
+                list.innerHTML = State.todos.map(todo => `
+                    <li class="flex items-center justify-between gap-3 p-4 bg-[#1a1a1a] border border-gray-800 rounded-xl group transition">
+                        <div class="flex items-start gap-3">
+                            <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="window.app.toggleTodo('${todo.id}')" class="mt-1 w-4 h-4 accent-white cursor-pointer">
+                            <span class="${todo.done ? 'line-through text-gray-600' : 'text-gray-200'} text-sm">${todo.text}</span>
+                        </div>
+                        <button onclick="window.app.deleteTodo('${todo.id}')" class="text-gray-600 hover:text-red-500 transition"><i class="ph ph-trash text-lg"></i></button>
+                    </li>
+                `).join('') || '<li class="text-gray-500 text-center py-10 text-sm border border-dashed border-gray-800 rounded-xl">Belum ada tugas.</li>';
+            }
+
+            static renderHistoryList() {
+                const list = document.getElementById('chat-history');
+                list.innerHTML = State.chatHistory.map(chat => `
+                    <li class="flex items-center gap-3 p-4 bg-[#1a1a1a] border border-gray-800 rounded-xl cursor-pointer hover:bg-gray-800 transition">
+                        <i class="ph ph-chat-circle text-gray-500 text-xl"></i>
+                        <span class="text-gray-300 text-sm truncate w-full">${chat.title}</span>
+                    </li>
+                `).join('') || '<li class="text-gray-500 text-center py-10 text-sm border border-dashed border-gray-800 rounded-xl">Belum ada riwayat obrolan.</li>';
+            }
+
+            static clearChat() { this.elements.chatContainer.innerHTML = ''; this.elements.chatContainer.appendChild(this.elements.emptyState); this.elements.emptyState.style.display = 'flex'; }
+        }
+
+        class App {
+            constructor() {
+                this.authService = new AuthService();
+                this.bindEvents();
+                window.app = this;
+            }
+
+            bindEvents() {
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.tab-btn').forEach(b => {
+                            b.classList.remove('text-white', 'border-white');
+                            b.classList.add('text-gray-500', 'border-transparent');
+                        });
+                        e.currentTarget.classList.add('text-white', 'border-white');
+                        e.currentTarget.classList.remove('text-gray-500', 'border-transparent');
+                        UIService.switchTab(e.currentTarget.dataset.target);
+                    });
+                });
+
+                UIService.elements.input.addEventListener('input', function() {
+                    this.style.height = 'auto'; this.style.height = (this.scrollHeight) + 'px';
+                    UIService.elements.btnSend.disabled = this.value.trim() === '';
+                });
+
+                UIService.elements.input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.handleSend(); }
+                });
+
+                UIService.elements.btnSend.addEventListener('click', () => this.handleSend());
+
+                document.getElementById('btn-about').addEventListener('click', () => {
+                    UIService.elements.modalAbout.classList.remove('hidden');
+                    setTimeout(() => UIService.elements.modalAbout.classList.remove('opacity-0'), 10);
+                });
+                
+                document.getElementById('btn-close-modal').addEventListener('click', () => {
+                    UIService.elements.modalAbout.classList.add('opacity-0');
+                    setTimeout(() => UIService.elements.modalAbout.classList.add('hidden'), 300);
+                });
+            }
+
+            async handleSend() {
+                if (State.isGenerating) return;
+                const prompt = UIService.elements.input.value.trim();
+                if (!prompt) return;
+
+                UIService.elements.input.value = ''; UIService.elements.input.style.height = 'auto';
+                UIService.elements.btnSend.disabled = true; State.isGenerating = true;
+
+                UIService.addMessage(prompt, true);
+                UIService.showTyping();
+
+                const aiResponse = await AIService.processPrompt(prompt);
+
+                UIService.removeTyping();
+                UIService.addMessage(aiResponse, false);
+
+                if (State.user) {
+                    if (State.chatHistory.length === 0 || State.chatHistory.length > 0) {
+                        State.chatHistory.push({ title: prompt.substring(0, 30) + "..." });
+                        UIService.renderHistoryList();
+                    }
+                    DatabaseService.saveUserData();
+                }
+                State.isGenerating = false;
+            }
+
+            toggleTodo(id) {
+                const t = State.todos.find(t => t.id == id);
+                if (t) { t.done = !t.done; UIService.renderTodos(); if(State.user) DatabaseService.saveUserData(); }
+            }
+            
+            deleteTodo(id) {
+                State.todos = State.todos.filter(t => t.id != id);
+                UIService.renderTodos();
+                if(State.user) DatabaseService.saveUserData();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => new App());
+    </script>
+</body>
+</html>
